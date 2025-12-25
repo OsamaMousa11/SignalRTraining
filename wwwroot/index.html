@@ -1,0 +1,164 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SignalR Live Monitor</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.0/signalr.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #f4f6f8;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        .status {
+            padding: 10px;
+            background: #222;
+            color: #0f0;
+            margin-bottom: 20px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px,1fr));
+            gap: 15px;
+        }
+
+        section {
+            background: #fff;
+            padding: 15px;
+            border-radius: 5px;
+        }
+
+        input, button {
+            width: 100%;
+            margin-top: 5px;
+            padding: 6px;
+        }
+
+        .log {
+            background: #eee;
+            margin-top: 10px;
+            height: 120px;
+            overflow-y: auto;
+            padding: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>🚀 SignalR Training – Live Frontend</h1>
+    <div id="status" class="status">🔌 Connecting to SignalR...</div>
+
+    <div class="grid">
+
+        <section>
+            <h3>🧾 Orders</h3>
+            <button onclick="createOrder()">Create Order</button>
+            <div id="orderLog" class="log"></div>
+        </section>
+
+        <section>
+            <h3>📦 Products</h3>
+            <input id="productName" placeholder="Product name" />
+            <button onclick="createProduct()">Create Product</button>
+            <div id="productLog" class="log"></div>
+        </section>
+
+        <section>
+            <h3>🛒 Cart</h3>
+            <input id="cartProduct" placeholder="Product name" />
+            <input id="cartQty" type="number" value="1" />
+            <button onclick="addToCart()">Add To Cart</button>
+            <div id="cartLog" class="log"></div>
+        </section>
+
+        <section>
+            <h3>💬 Chat</h3>
+            <input id="chatSender" placeholder="Your name" />
+            <input id="chatMessage" placeholder="Message" />
+            <button onclick="sendMessage()">Send</button>
+            <div id="chatLog" class="log"></div>
+        </section>
+
+        <section>
+            <h3>🔔 Notification</h3>
+            <input id="notifyMessage" placeholder="Notification" />
+            <button onclick="sendNotification()">Notify All</button>
+            <div id="notifyLog" class="log"></div>
+        </section>
+
+    </div>
+
+    <script>
+        const apiBase = "https://localhost:44393/api/Home";
+
+        const orderConn = new signalR.HubConnectionBuilder().withUrl("/hubs/orders").build();
+        const productConn = new signalR.HubConnectionBuilder().withUrl("/hubs/products").build();
+        const cartConn = new signalR.HubConnectionBuilder().withUrl("/hubs/cart").build();
+        const chatConn = new signalR.HubConnectionBuilder().withUrl("/hubs/chat").build();
+        const notifyConn = new signalR.HubConnectionBuilder().withUrl("/hubs/notifications").build();
+
+        async function startSignalR() {
+            try {
+                await orderConn.start();
+                await productConn.start();
+                await cartConn.start();
+                await chatConn.start();
+                await notifyConn.start();
+                document.getElementById("status").innerText = "✅ SignalR Connected";
+            } catch (err) {
+                document.getElementById("status").innerText = "❌ SignalR Connection Failed";
+                console.error(err);
+            }
+        }
+
+        startSignalR();
+
+        orderConn.on("OrderCreated", d => log("orderLog", "Order: " + d.id));
+        productConn.on("ProductCreated", d => log("productLog", d.name));
+        cartConn.on("CartUpdated", d => log("cartLog", d.productName + " x " + d.quantity));
+        chatConn.on("MessageReceived", (s, m) => log("chatLog", s + ": " + m));
+        notifyConn.on("ReceiveNotification", m => log("notifyLog", m));
+
+        function createOrder() {
+            fetch(apiBase + "/CreateOrder", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ status: "Pending" })
+            });
+        }
+
+        function createProduct() {
+            fetch(apiBase + "/CreateProduct", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: productName.value, price: 100 })
+            });
+        }
+
+        function addToCart() {
+            fetch(`${apiBase}/AddToCart?productName=${cartProduct.value}&quantity=${cartQty.value}`, { method: "POST" });
+        }
+
+        function sendMessage() {
+            fetch(`${apiBase}/SendMessage?sender=${chatSender.value}&message=${chatMessage.value}`, { method: "POST" });
+        }
+
+        function sendNotification() {
+            fetch(`${apiBase}/NotifyAll?message=${notifyMessage.value}`, { method: "POST" });
+        }
+
+        function log(id, msg) {
+            document.getElementById(id).innerHTML += msg + "<br/>";
+        }
+    </script>
+
+</body>
+</html>
